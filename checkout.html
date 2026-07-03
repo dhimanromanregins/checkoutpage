@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Checkout — Domain Registration</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --stripe-purple: #635bff;
+      --stripe-purple-dark: #4f46e5;
+      --stripe-gray: #f6f9fc;
+      --border: #e3e8ee;
+      --text: #1a1f36;
+      --muted: #697386;
+      --success: #0a9e77;
+      --error: #df1b41;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--stripe-gray);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      color: var(--text);
+    }
+
+    .checkout-wrapper {
+      display: flex;
+      width: 100%;
+      max-width: 920px;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08), 0 1px 4px rgba(0,0,0,0.04);
+      overflow: hidden;
+    }
+
+    /* ── LEFT PANEL ── */
+    .summary {
+      width: 380px;
+      min-width: 340px;
+      background: #f7f8fa;
+      border-right: 1px solid var(--border);
+      padding: 48px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .brand-icon {
+      width: 36px; height: 36px;
+      background: var(--stripe-purple);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .brand-icon svg { width: 20px; height: 20px; }
+
+    .brand-name {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .product-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    .product-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .product-desc {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .product-badge {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 2px 8px;
+      background: #eef2ff;
+      color: var(--stripe-purple);
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 20px;
+      letter-spacing: 0.3px;
+    }
+
+    .divider { border: none; border-top: 1px solid var(--border); }
+
+    .line-items { display: flex; flex-direction: column; gap: 12px; }
+
+    .line-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13.5px;
+    }
+
+    .line-item .label { color: var(--muted); }
+    .line-item .value { font-weight: 500; color: var(--text); }
+
+    .line-item.total {
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 15px;
+    }
+
+    .line-item.total .label { font-weight: 600; color: var(--text); }
+    .line-item.total .value { font-weight: 700; color: var(--text); font-size: 18px; }
+
+    .secure-note {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: auto;
+    }
+
+    .secure-note svg { flex-shrink: 0; }
+
+    /* ── RIGHT PANEL ── */
+    .payment-panel {
+      flex: 1;
+      padding: 48px 44px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 28px;
+      color: var(--text);
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    .input-wrapper {
+      position: relative;
+    }
+
+    input[type="text"], input[type="email"] {
+      width: 100%;
+      height: 44px;
+      padding: 0 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 7px;
+      font-size: 14px;
+      color: var(--text);
+      background: #fff;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      outline: none;
+      appearance: none;
+    }
+
+    input:focus {
+      border-color: var(--stripe-purple);
+      box-shadow: 0 0 0 3px rgba(99, 91, 255, 0.14);
+    }
+
+    input.error {
+      border-color: var(--error);
+      box-shadow: 0 0 0 3px rgba(223, 27, 65, 0.1);
+    }
+
+    .input-icon {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      color: var(--muted);
+    }
+
+    .row { display: flex; gap: 14px; }
+    .row .form-group { flex: 1; }
+
+    .error-msg {
+      font-size: 12px;
+      color: var(--error);
+      margin-top: 5px;
+      display: none;
+    }
+
+    .error-msg.visible { display: block; }
+
+    /* Card number formatting display */
+    .card-brands {
+      display: flex;
+      gap: 6px;
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+    .card-brand {
+      width: 32px;
+      height: 20px;
+      border-radius: 3px;
+      object-fit: contain;
+      opacity: 0.4;
+      transition: opacity 0.2s;
+    }
+
+    .card-brand.active { opacity: 1; }
+
+    /* Fake card network logos via SVG */
+    .visa-logo, .mc-logo {
+      display: flex; align-items: center; justify-content: center;
+      width: 32px; height: 20px; border-radius: 3px;
+      font-size: 8px; font-weight: 900; letter-spacing: -0.5px;
+    }
+
+    .visa-logo { background: #1a1f71; color: #fff; }
+    .mc-logo { background: #eb001b; color: #fff; position: relative; }
+
+    /* Pay button */
+    .pay-btn {
+      width: 100%;
+      height: 48px;
+      background: var(--stripe-purple);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      letter-spacing: 0.2px;
+    }
+
+    .pay-btn:hover:not(:disabled) {
+      background: var(--stripe-purple-dark);
+      box-shadow: 0 4px 12px rgba(99, 91, 255, 0.35);
+    }
+
+    .pay-btn:active:not(:disabled) { transform: scale(0.99); }
+
+    .pay-btn:disabled { opacity: 0.7; cursor: not-allowed; }
+
+    /* Spinner */
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.65s linear infinite;
+      display: none;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Terms */
+    .terms {
+      margin-top: 16px;
+      font-size: 11.5px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    .terms a { color: var(--stripe-purple); text-decoration: none; }
+    .terms a:hover { text-decoration: underline; }
+
+    /* ── SUCCESS SCREEN ── */
+    .success-screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      text-align: center;
+      padding: 48px 44px;
+    }
+
+    .success-icon {
+      width: 72px; height: 72px;
+      background: #ecfdf5;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 24px;
+      animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0); opacity: 0; }
+      to   { transform: scale(1); opacity: 1; }
+    }
+
+    .success-title {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+
+    .success-sub {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.6;
+      max-width: 300px;
+    }
+
+    .receipt-box {
+      margin-top: 28px;
+      background: #f7f8fa;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px 24px;
+      width: 100%;
+      max-width: 340px;
+      text-align: left;
+    }
+
+    .receipt-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      padding: 5px 0;
+      color: var(--text);
+    }
+
+    .receipt-row .label { color: var(--muted); }
+
+    .back-btn {
+      margin-top: 28px;
+      padding: 10px 24px;
+      background: transparent;
+      border: 1.5px solid var(--border);
+      border-radius: 7px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .back-btn:hover { background: var(--stripe-gray); border-color: #c4cad3; }
+
+    /* ── OTP SCREEN ── */
+    .otp-screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      text-align: center;
+      padding: 48px 44px;
+    }
+
+    .otp-icon {
+      width: 64px; height: 64px;
+      background: #eef2ff;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    .otp-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+
+    .otp-sub {
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.6;
+      max-width: 300px;
+      margin-bottom: 32px;
+    }
+
+    .otp-sub span {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .otp-boxes {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+
+    .otp-box {
+      width: 48px;
+      height: 56px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 22px;
+      font-weight: 700;
+      text-align: center;
+      color: var(--text);
+      background: #fff;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      caret-color: var(--stripe-purple);
+    }
+
+    .otp-box:focus {
+      border-color: var(--stripe-purple);
+      box-shadow: 0 0 0 3px rgba(99, 91, 255, 0.14);
+    }
+
+    .otp-box.filled {
+      border-color: var(--stripe-purple);
+      background: #f5f4ff;
+    }
+
+    .otp-box.error-box {
+      border-color: var(--error);
+      box-shadow: 0 0 0 3px rgba(223, 27, 65, 0.1);
+      animation: shake 0.3s ease;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25%       { transform: translateX(-4px); }
+      75%       { transform: translateX(4px); }
+    }
+
+    .verify-btn {
+      width: 100%;
+      max-width: 320px;
+      height: 48px;
+      background: var(--stripe-purple);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, box-shadow 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .verify-btn:hover:not(:disabled) {
+      background: var(--stripe-purple-dark);
+      box-shadow: 0 4px 12px rgba(99, 91, 255, 0.35);
+    }
+
+    .verify-btn:disabled { opacity: 0.7; cursor: not-allowed; }
+
+    .resend-row {
+      margin-top: 20px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .resend-link {
+      color: var(--stripe-purple);
+      cursor: pointer;
+      font-weight: 500;
+      background: none;
+      border: none;
+      font-size: 13px;
+      padding: 0;
+      text-decoration: underline;
+    }
+
+    .resend-link:hover { opacity: 0.8; }
+
+    #resendTimer { font-weight: 500; }
+
+    /* Responsive */
+    @media (max-width: 680px) {
+      .checkout-wrapper { flex-direction: column; max-width: 480px; }
+      .summary { width: 100%; min-width: unset; border-right: none; border-bottom: 1px solid var(--border); padding: 32px 24px; }
+      .payment-panel { padding: 32px 24px; }
+      .success-screen { padding: 32px 24px; }
+      .otp-screen { padding: 32px 24px; }
+      .otp-box { width: 42px; height: 50px; font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="checkout-wrapper" id="checkoutWrapper">
+
+  <!-- LEFT: Summary -->
+  <div class="summary">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="2" y1="12" x2="22" y2="12"/>
+          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+        </svg>
+      </div>
+      <span class="brand-name">DomainHub</span>
+    </div>
+
+    <div class="product-card">
+      <div class="product-name" style="font-size:16px; letter-spacing:-0.2px;"></div>
+      <div class="product-desc" style="margin-top:6px;">Domain registration for 1 year · Includes free WHOIS privacy protection, DNS management, and email forwarding.</div>
+      <span class="product-badge">1 YEAR</span>
+    </div>
+
+    <hr class="divider" />
+
+    <div class="line-items">
+      <div class="line-item">
+        <span class="label">.com registration (1 yr)</span>
+        <span class="value">₹22,512.97</span>
+      </div>
+      <div class="line-item">
+        <span class="label">WHOIS privacy protection</span>
+        <span class="value" style="color: var(--success);">Free</span>
+      </div>
+      <div class="line-item">
+        <span class="label">GST (18%)</span>
+        <span class="value">₹4,052.34</span>
+      </div>
+      <div class="line-item total">
+        <span class="label">Total due today</span>
+        <span class="value">₹26,565.31</span>
+      </div>
+    </div>
+
+    <div class="secure-note" style="margin-top: 16px;">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="11" width="18" height="11" rx="2"/>
+        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+      </svg>
+      Payments are encrypted and secure
+    </div>
+  </div>
+
+  <!-- RIGHT: Payment Form -->
+  <div class="payment-panel" id="paymentPanel">
+    <div class="panel-title">Pay with card</div>
+
+    <form id="payForm" novalidate>
+
+      <div class="form-group">
+        <label for="email">Email</label>
+        <div class="input-wrapper">
+          <input type="email" id="email" placeholder="you@example.com" autocomplete="email" />
+          <span class="input-icon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          </span>
+        </div>
+        <div class="error-msg" id="emailErr">Please enter a valid email address.</div>
+      </div>
+
+      <div class="form-group">
+        <label>Card information</label>
+        <div class="input-wrapper">
+          <input type="text" id="cardNumber" placeholder="1234 5678 9012 3456"
+                 maxlength="19" autocomplete="cc-number" inputmode="numeric" />
+          <span class="card-brands" id="cardBrands">
+            <span class="visa-logo" id="visaLogo">VISA</span>
+            <span class="mc-logo" id="mcLogo" style="background:linear-gradient(to right,#eb001b 50%,#f79e1b 50%);color:transparent;">MC</span>
+          </span>
+        </div>
+        <div class="error-msg" id="cardErr">Please enter a valid 16-digit card number.</div>
+      </div>
+
+      <div class="row">
+        <div class="form-group">
+          <label for="expiry">Expiry</label>
+          <input type="text" id="expiry" placeholder="MM / YY" maxlength="7" autocomplete="cc-exp" inputmode="numeric" />
+          <div class="error-msg" id="expiryErr">Invalid expiry date.</div>
+        </div>
+        <div class="form-group">
+          <label for="cvv">CVV</label>
+          <div class="input-wrapper">
+            <input type="text" id="cvv" placeholder="123" maxlength="4" autocomplete="cc-csc" inputmode="numeric" />
+            <span class="input-icon">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+            </span>
+          </div>
+          <div class="error-msg" id="cvvErr">Invalid CVV.</div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="name">Name on card</label>
+        <input type="text" id="name" placeholder="Full name" autocomplete="cc-name" />
+        <div class="error-msg" id="nameErr">Please enter the name on your card.</div>
+      </div>
+
+      <button type="submit" class="pay-btn" id="payBtn">
+        <svg id="lockIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+        <span id="btnText">Pay ₹26,565.31</span>
+        <div class="spinner" id="spinner"></div>
+      </button>
+
+      <p class="terms">
+        By confirming your payment you agree to our
+        <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>.
+        Powered by <strong style="color:var(--stripe-purple);">Stripe</strong> (demo).
+      </p>
+    </form>
+  </div>
+
+  <!-- OTP SCREEN (hidden initially) -->
+  <div class="otp-screen" id="otpScreen">
+    <div class="otp-icon">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--stripe-purple)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.68 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.32 1.85.55 2.81.68A2 2 0 0 1 22 16.92z"/>
+      </svg>
+    </div>
+    <div class="otp-title">Verify your payment</div>
+    <div class="otp-sub">
+      Enter the 6-digit OTP sent to your mobile<br/>
+      <span>+91 ••••••7890</span>
+    </div>
+
+    <div class="otp-boxes" id="otpBoxes">
+      <input class="otp-box" maxlength="1" inputmode="numeric" pattern="\d" />
+      <input class="otp-box" maxlength="1" inputmode="numeric" pattern="\d" />
+      <input class="otp-box" maxlength="1" inputmode="numeric" pattern="\d" />
+      <input class="otp-box" maxlength="1" inputmode="numeric" pattern="\d" />
+      <input class="otp-box" maxlength="1" inputmode="numeric" pattern="\d" />
+      <input class="otp-box" maxlength="1" inputmode="numeric" pattern="\d" />
+    </div>
+
+    <button class="verify-btn" id="verifyBtn" onclick="verifyOtp()">
+      <svg id="verifyLock" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+      </svg>
+      <span id="verifyText">Verify & Pay ₹26,565.31</span>
+      <div class="spinner" id="verifySpinner"></div>
+    </button>
+
+    <div class="resend-row">
+      Didn't receive it?
+      <button class="resend-link" id="resendBtn" onclick="resendOtp()" disabled>
+        Resend OTP <span id="resendTimer">(30s)</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- SUCCESS SCREEN (hidden initially) -->
+  <div class="success-screen" id="successScreen">
+    <div class="success-icon">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#0a9e77" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 6L9 17l-5-5"/>
+      </svg>
+    </div>
+    <div class="success-title">Domain registered!</div>
+    <div class="success-sub">
+      Confirmation and DNS setup details have been sent to your email.
+    </div>
+
+    <div class="receipt-box">
+      <div class="receipt-row" style="font-weight:600; margin-bottom:8px;">
+        <span>Registration receipt</span>
+        <span id="receiptDate"></span>
+      </div>
+      <div class="receipt-row"><span class="label">Domain</span><span>myawesomebrand.com</span></div>
+      <div class="receipt-row"><span class="label">Expires</span><span id="receiptExpiry"></span></div>
+      <div class="receipt-row"><span class="label">Amount paid</span><span>₹26,565.31</span></div>
+      <div class="receipt-row"><span class="label">Card</span><span id="receiptCard"></span></div>
+      <div class="receipt-row"><span class="label">Email</span><span id="receiptEmail"></span></div>
+      <div class="receipt-row"><span class="label">Order ID</span><span id="receiptRef"></span></div>
+    </div>
+
+    <button class="back-btn" onclick="resetForm()">← Register another domain</button>
+  </div>
+
+</div>
+
+<script>
+  const cardInput   = document.getElementById('cardNumber');
+  const expiryInput = document.getElementById('expiry');
+  const cvvInput    = document.getElementById('cvv');
+  const visaLogo    = document.getElementById('visaLogo');
+  const mcLogo      = document.getElementById('mcLogo');
+  const payBtn      = document.getElementById('payBtn');
+  const spinner     = document.getElementById('spinner');
+  const lockIcon    = document.getElementById('lockIcon');
+  const btnText     = document.getElementById('btnText');
+
+  /* ── Input auto-formatting ── */
+  cardInput.addEventListener('input', function () {
+    var v = this.value.replace(/\D/g, '').slice(0, 16);
+    this.value = v.replace(/(.{4})/g, '$1 ').trim();
+    visaLogo.style.opacity = v.charAt(0) === '4' ? '1' : '0.35';
+    mcLogo.style.opacity   = /^5[1-5]/.test(v) ? '1' : '0.35';
+  });
+
+  expiryInput.addEventListener('input', function () {
+    var v = this.value.replace(/\D/g, '').slice(0, 4);
+    if (v.length >= 3) v = v.slice(0, 2) + ' / ' + v.slice(2);
+    this.value = v;
+  });
+
+  cvvInput.addEventListener('input', function () {
+    this.value = this.value.replace(/\D/g, '').slice(0, 4);
+  });
+
+  /* ── Validation ── */
+  function isEmpty(val) { return val.trim() === ''; }
+
+  function markField(inputEl, errId, bad) {
+    inputEl.classList.toggle('error', bad);
+    var msg = document.getElementById(errId);
+    if (msg) msg.classList.toggle('visible', bad);
+  }
+
+  function validate() {
+    var email  = document.getElementById('email').value;
+    var card   = cardInput.value.replace(/\s/g, '');
+    var expiry = expiryInput.value.trim();
+    var cvv    = cvvInput.value.trim();
+    var name   = document.getElementById('name').value;
+
+    var eEmail  = isEmpty(email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    var eCard   = card.length < 13 || !/^\d+$/.test(card);
+    var eExpiry = isEmpty(expiry);
+    var eCvv    = cvv.length < 3;
+    var eName   = isEmpty(name);
+
+    markField(document.getElementById('email'), 'emailErr',  eEmail);
+    markField(cardInput,                         'cardErr',   eCard);
+    markField(expiryInput,                       'expiryErr', eExpiry);
+    markField(cvvInput,                          'cvvErr',    eCvv);
+    markField(document.getElementById('name'),   'nameErr',   eName);
+
+    return !(eEmail || eCard || eExpiry || eCvv || eName);
+  }
+
+  /* ── Pay button click → OTP screen after 2s ── */
+  var _email = '', _card = '';
+
+  payBtn.addEventListener('click', function (e) {
+    e.preventDefault();
+
+    if (!validate()) return;
+
+    _email = document.getElementById('email').value;
+    _card  = cardInput.value;
+
+    payBtn.disabled        = true;
+    lockIcon.style.display = 'none';
+    spinner.style.display  = 'block';
+    btnText.textContent    = 'Sending OTP…';
+
+    setTimeout(function () {
+      document.getElementById('paymentPanel').style.display = 'none';
+      var otp = document.getElementById('otpScreen');
+      otp.style.display = 'flex';
+      startResendTimer();
+      document.querySelector('.otp-box').focus();
+    }, 2000);
+  });
+
+  /* ── OTP box auto-advance ── */
+  var otpBoxes = Array.from(document.querySelectorAll('.otp-box'));
+
+  otpBoxes.forEach(function (box, i) {
+    box.addEventListener('input', function () {
+      this.value = this.value.replace(/\D/g, '').slice(-1);
+      this.classList.toggle('filled', this.value !== '');
+      if (this.value && i < otpBoxes.length - 1) otpBoxes[i + 1].focus();
+    });
+
+    box.addEventListener('keydown', function (e) {
+      if (e.key === 'Backspace' && !this.value && i > 0) {
+        otpBoxes[i - 1].value = '';
+        otpBoxes[i - 1].classList.remove('filled');
+        otpBoxes[i - 1].focus();
+      }
+    });
+
+    box.addEventListener('paste', function (e) {
+      e.preventDefault();
+      var digits = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6);
+      digits.split('').forEach(function (d, j) {
+        if (otpBoxes[j]) {
+          otpBoxes[j].value = d;
+          otpBoxes[j].classList.add('filled');
+        }
+      });
+      var next = otpBoxes[Math.min(digits.length, 5)];
+      if (next) next.focus();
+    });
+  });
+
+  /* ── OTP verify ── */
+  function verifyOtp() {
+    var code = otpBoxes.map(function (b) { return b.value; }).join('');
+
+    if (code.length < 6) {
+      otpBoxes.forEach(function (b) {
+        b.classList.add('error-box');
+        setTimeout(function () { b.classList.remove('error-box'); }, 400);
+      });
+      return;
+    }
+
+    var verifyBtn    = document.getElementById('verifyBtn');
+    var verifyText   = document.getElementById('verifyText');
+    var verifyLock   = document.getElementById('verifyLock');
+    var verifySpinner = document.getElementById('verifySpinner');
+
+    verifyBtn.disabled        = true;
+    verifyLock.style.display  = 'none';
+    verifySpinner.style.display = 'block';
+    verifyText.textContent    = 'Verifying…';
+
+    setTimeout(function () {
+      showSuccess(_email, _card);
+    }, 3000);
+  }
+
+  /* ── Resend OTP timer ── */
+  var _resendInterval = null;
+
+  function startResendTimer() {
+    var resendBtn   = document.getElementById('resendBtn');
+    var resendTimer = document.getElementById('resendTimer');
+    var secs = 30;
+    resendBtn.disabled = true;
+    resendTimer.textContent = '(' + secs + 's)';
+    clearInterval(_resendInterval);
+    _resendInterval = setInterval(function () {
+      secs--;
+      if (secs <= 0) {
+        clearInterval(_resendInterval);
+        resendBtn.disabled = false;
+        resendTimer.textContent = '';
+      } else {
+        resendTimer.textContent = '(' + secs + 's)';
+      }
+    }, 1000);
+  }
+
+  function resendOtp() {
+    otpBoxes.forEach(function (b) { b.value = ''; b.classList.remove('filled'); });
+    otpBoxes[0].focus();
+    startResendTimer();
+  }
+
+  /* ── Success screen ── */
+  function showSuccess(email, card) {
+    var last4  = card.replace(/\s/g, '').slice(-4) || '****';
+    var now    = new Date();
+    var expiry = new Date(now);
+    expiry.setFullYear(expiry.getFullYear() + 1);
+
+    document.getElementById('receiptCard').textContent   = last4 ? '•••• ' + last4 : '––';
+    document.getElementById('receiptEmail').textContent  = email;
+    document.getElementById('receiptDate').textContent   = now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    document.getElementById('receiptExpiry').textContent = expiry.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    document.getElementById('receiptRef').textContent    = 'ORD-' + Math.random().toString(36).slice(2, 10).toUpperCase();
+
+    document.getElementById('paymentPanel').style.display = 'none';
+    document.getElementById('otpScreen').style.display    = 'none';
+    document.getElementById('successScreen').style.display = 'flex';
+  }
+
+  /* ── Reset ── */
+  function resetForm() {
+    document.getElementById('payForm').reset();
+    visaLogo.style.opacity = '0.4';
+    mcLogo.style.opacity   = '0.4';
+    payBtn.disabled        = false;
+    lockIcon.style.display = '';
+    spinner.style.display  = 'none';
+    btnText.textContent    = 'Pay ₹26,565.31';
+    document.querySelectorAll('.error-msg').forEach(function (el) { el.classList.remove('visible'); });
+    document.querySelectorAll('input:not(.otp-box)').forEach(function (el) { el.classList.remove('error'); });
+
+    /* reset OTP */
+    otpBoxes.forEach(function (b) { b.value = ''; b.classList.remove('filled', 'error-box'); });
+    clearInterval(_resendInterval);
+    var verifyBtn = document.getElementById('verifyBtn');
+    verifyBtn.disabled = false;
+    document.getElementById('verifyLock').style.display  = '';
+    document.getElementById('verifySpinner').style.display = 'none';
+    document.getElementById('verifyText').textContent = 'Verify & Pay ₹26,565.31';
+
+    document.getElementById('successScreen').style.display = 'none';
+    document.getElementById('otpScreen').style.display     = 'none';
+    var panel = document.getElementById('paymentPanel');
+    panel.style.display       = 'flex';
+    panel.style.flexDirection = 'column';
+  }
+</script>
+</body>
+</html>
